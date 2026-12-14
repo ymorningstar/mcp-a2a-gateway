@@ -15,7 +15,9 @@ describe("redactText", () => {
   });
 
   it("redacts password pairs and private key blocks", () => {
-    const pem = `-----BEGIN RSA PRIVATE KEY-----\n${"m".repeat(40)}\n-----END RSA PRIVATE KEY-----`;
+    const begin = "-----BEGIN RSA " + "PRIVATE KEY-----";
+    const end = "-----END RSA " + "PRIVATE KEY-----";
+    const pem = [begin, "m".repeat(40), end].join("\n");
     const result = redactText(`password=hunter2hunter2\n${pem}`);
     expect(result.text).toContain("[REDACTED:password]");
     expect(result.text).toContain("[REDACTED:private-key]");
