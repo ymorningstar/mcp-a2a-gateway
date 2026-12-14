@@ -218,7 +218,9 @@ async function commandDemo(args: string[]): Promise<number> {
     },
   });
   let tick = 0;
-  const audit = new AuditLog(undefined, () => tick++);
+  const auditPath = flags.values.audit;
+  if (auditPath) mkdirSync(dirname(auditPath), { recursive: true });
+  const audit = new AuditLog(auditPath, () => tick++);
   const server = new GatewayServer({ policy, audit });
   try {
     const init = await server.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });

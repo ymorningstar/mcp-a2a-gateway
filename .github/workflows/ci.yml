@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Type check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Benchmark smoke
+        run: node scripts/benchmark.mjs --quick
+      - name: CLI smoke
+        run: |
+          node dist/main.js validate --policy examples/policy.json
+          node dist/main.js redact "Bearer abcdefghijklmnop1234" --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);if(r.redactions!==1)process.exit(1)})"
+          node dist/main.js demo --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);if(!r.audit.ok)process.exit(1)})"
+          node dist/main.js audit verify examples/demo-audit.jsonl
+          node dist/main.js audit report examples/demo-audit.jsonl
