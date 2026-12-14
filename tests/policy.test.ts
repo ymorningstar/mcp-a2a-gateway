@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PolicyError, exposedTools, parsePolicy, resolveTool } from "../src/policy.js";
+import { PolicyError, exposedTools, isDenied, parsePolicy, resolveTool } from "../src/policy.js";
 
 const valid = {
   version: 1,
@@ -74,6 +74,30 @@ describe("parsePolicy", () => {
       },
     };
     expect(() => parsePolicy(policy)).toThrow(/defined twice/);
+  });
+
+  it("applies deny patterns even when a tool is defined", () => {
+    const policy = clone();
+    (policy.agents as Record<string, Record<string, unknown>>).dispatch!.tools = {
+      check_schedule: { skill: "check_schedule", description: "ok", inputSchema: {} },
+      delete_work_order: { skill: "delete_work_order", description: "danger", inputSchema: {} },
+    };
+    policy.deny = ["delete_*"];
+    const parsed = parsePolicy(policy);
+    expect(isDenied(parsed, "delete_work_order")).toBe(true);
+    expect(isDenied(parsed, "check_schedule")).toBe(false);
+    expect(exposedTools(parsed).map((tool) => tool.name)).toEqual(["check_schedule"]);
+    expect(resolveTool(parsed, "delete_work_order")).toBeUndefined();
+    expect(resolveTool(parsed, "check_schedule")).toBeDefined();
+  });
+
+  it("rejects malformed deny patterns", () => {
+    const policy = clone();
+    policy.deny = ["UPPER"];
+    expect(() => parsePolicy(policy)).toThrow(/deny pattern/);
+    const tooMany = clone();
+    tooMany.deny = Array.from({ length: 101 }, (_, index) => `tool${index}`);
+    expect(() => parsePolicy(tooMany)).toThrow(/at most 100/);
   });
 
   it("rejects a missing or unsupported version", () => {

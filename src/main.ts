@@ -99,16 +99,38 @@ function commandRedact(args: string[]): number {
 
 function commandAudit(args: string[]): number {
   const [subcommand, path] = args;
-  if (subcommand !== "verify" || !path) fail("audit requires: audit verify FILE");
+  if ((subcommand !== "verify" && subcommand !== "report") || !path) {
+    fail("audit requires: audit verify|report FILE [--json]");
+  }
   try {
     const entries = loadAudit(path);
     const report = verifyAudit(entries);
+    if (subcommand === "verify") {
+      if (args.includes("--json")) {
+        process.stdout.write(`${JSON.stringify(report)}\n`);
+      } else if (report.ok) {
+        process.stdout.write(`verified: true | ${report.checked} entries | head ${report.headHash.slice(0, 16)}...\n`);
+      } else {
+        process.stdout.write(`verified: false | ${report.checked} entries | entry ${report.failure!.seq}: ${report.failure!.reason}\n`);
+      }
+      return report.ok ? 0 : 1;
+    }
+    const decisions: Record<string, number> = {};
+    const tools: Record<string, number> = {};
+    let redactions = 0;
+    for (const entry of entries) {
+      decisions[entry.decision] = (decisions[entry.decision] ?? 0) + 1;
+      tools[entry.tool] = (tools[entry.tool] ?? 0) + 1;
+      redactions += entry.redactions;
+    }
+    const summary = { verified: report.ok, entries: entries.length, headHash: report.headHash, decisions, tools, redactions };
     if (args.includes("--json")) {
-      process.stdout.write(`${JSON.stringify(report)}\n`);
-    } else if (report.ok) {
-      process.stdout.write(`verified: true | ${report.checked} entries | head ${report.headHash.slice(0, 16)}...\n`);
+      process.stdout.write(`${JSON.stringify(summary)}\n`);
     } else {
-      process.stdout.write(`verified: false | ${report.checked} entries | entry ${report.failure!.seq}: ${report.failure!.reason}\n`);
+      process.stdout.write(`entries: ${entries.length} | verified ${report.ok} | head ${report.headHash.slice(0, 16)}...\n`);
+      process.stdout.write(`decisions: ${Object.entries(decisions).sort().map(([key, count]) => `${key}=${count}`).join(", ") || "(none)"}\n`);
+      process.stdout.write(`tools: ${Object.entries(tools).sort().map(([key, count]) => `${key}=${count}`).join(", ") || "(none)"}\n`);
+      process.stdout.write(`redactions: ${redactions}\n`);
     }
     return report.ok ? 0 : 1;
   } catch (error) {
@@ -255,7 +277,7 @@ async function main(): Promise<number> {
       return 0;
     default:
       process.stdout.write(
-        "usage: mcp-a2a-gateway {mcp --policy FILE [--audit FILE] | validate --policy FILE | redact TEXT | audit verify FILE | demo} [--json]\n",
+        "usage: mcp-a2a-gateway {mcp --policy FILE [--audit FILE] | validate --policy FILE | redact TEXT | audit verify|report FILE | demo} [--json]\n",
       );
       return 2;
   }

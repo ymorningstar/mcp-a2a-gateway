@@ -25,6 +25,15 @@ export interface AgentPolicy {
 export interface GatewayPolicy {
   version: 1;
   agents: Record<string, AgentPolicy>;
+  deny: string[];
+}
+
+const DENY_RE = /^[a-z][a-z0-9_-]{0,62}\*?$/;
+
+export function isDenied(policy: GatewayPolicy, toolName: string): boolean {
+  return policy.deny.some((pattern) =>
+    pattern.endsWith("*") ? toolName.startsWith(pattern.slice(0, -1)) : toolName === pattern,
+  );
 }
 
 const NAME_RE = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -106,10 +115,22 @@ function parseAgent(name: string, raw: unknown): AgentPolicy {
 
 export function parsePolicy(raw: unknown): GatewayPolicy {
   if (!isRecord(raw)) fail("policy must be an object");
-  assertKeys(raw, ["version", "agents"], "policy");
+  assertKeys(raw, ["version", "agents", "deny"], "policy");
   if (raw.version !== 1) fail("policy.version must be 1");
   if (!isRecord(raw.agents) || Object.keys(raw.agents).length === 0) {
     fail("policy.agents must be a non-empty object");
+  }
+  let deny: string[] = [];
+  if (raw.deny !== undefined) {
+    if (!Array.isArray(raw.deny) || raw.deny.length > 100) {
+      fail("policy.deny must be an array of at most 100 patterns");
+    }
+    deny = raw.deny.map((pattern) => {
+      if (typeof pattern !== "string" || !DENY_RE.test(pattern)) {
+        fail(`policy.deny pattern ${JSON.stringify(pattern)} is invalid`);
+      }
+      return pattern;
+    });
   }
   const agents: Record<string, AgentPolicy> = {};
   const seenTools = new Set<string>();
@@ -121,7 +142,7 @@ export function parsePolicy(raw: unknown): GatewayPolicy {
     }
     agents[name] = agent;
   }
-  return { version: 1, agents };
+  return { version: 1, agents, deny };
 }
 
 export function loadPolicy(path: string): GatewayPolicy {
@@ -151,6 +172,7 @@ export function exposedTools(policy: GatewayPolicy): ExposedTool[] {
   const tools: ExposedTool[] = [];
   for (const [agentName, agent] of Object.entries(policy.agents)) {
     for (const [name, tool] of Object.entries(agent.tools)) {
+      if (isDenied(policy, name)) continue;
       tools.push({
         name,
         description: tool.description,
@@ -169,6 +191,7 @@ export interface ResolvedTool {
 }
 
 export function resolveTool(policy: GatewayPolicy, name: string): ResolvedTool | undefined {
+  if (isDenied(policy, name)) return undefined;
   for (const [agentName, agent] of Object.entries(policy.agents)) {
     const tool = agent.tools[name];
     if (tool) return { agentName, agent, tool };

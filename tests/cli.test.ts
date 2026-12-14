@@ -62,6 +62,21 @@ describe("CLI", () => {
     expect((JSON.parse(bad.stdout) as { ok: boolean }).ok).toBe(false);
   });
 
+  it("summarizes an audit file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "gateway-cli-"));
+    const path = join(dir, "audit.jsonl");
+    let tick = 0;
+    const log = new AuditLog(path, () => tick++);
+    log.append({ tool: "check_schedule", agent: "dispatch", decision: "allowed", request: "r", response: "s", redactions: 2 });
+    log.append({ tool: "delete_work_order", agent: "none", decision: "denied", request: "", response: "", redactions: 0 });
+    log.append({ tool: "check_parts", agent: "inventory", decision: "error", request: "r", response: "", redactions: 0, error: "timeout" });
+    const result = await runCli(["audit", "report", path, "--json"]);
+    expect(result.code).toBe(0);
+    const summary = JSON.parse(result.stdout) as { decisions: Record<string, number>; redactions: number };
+    expect(summary.decisions).toEqual({ allowed: 1, denied: 1, error: 1 });
+    expect(summary.redactions).toBe(2);
+  });
+
   it("runs the demo end to end and exits 0", async () => {
     const result = await runCli(["demo", "--json"]);
     expect(result.code).toBe(0);
