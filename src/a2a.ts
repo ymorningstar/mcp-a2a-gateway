@@ -50,6 +50,24 @@ function extractText(result: unknown): string | undefined {
   return parts.length > 0 ? parts.join("\n") : undefined;
 }
 
+async function readBounded(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new A2AError("too-large", `agent response exceeds ${maxBytes} bytes`);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function sendMessage(options: SendOptions, text: string): Promise<string> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -87,10 +105,7 @@ export async function sendMessage(options: SendOptions, text: string): Promise<s
   if (lengthHeader && Number(lengthHeader) > maxBytes) {
     throw new A2AError("too-large", `agent response exceeds ${maxBytes} bytes`);
   }
-  const raw = await response.text();
-  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
-    throw new A2AError("too-large", `agent response exceeds ${maxBytes} bytes`);
-  }
+  const raw = await readBounded(response, maxBytes);
   let payload: unknown;
   try {
     payload = JSON.parse(raw);

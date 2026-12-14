@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable, Writable } from "node:stream";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -138,6 +139,28 @@ describe("GatewayServer", () => {
     });
     expect((response!.result as { isError: boolean }).isError).toBe(true);
     expect(audit.entries[0]!.decision).toBe("error");
+  });
+
+  it("rejects oversized stdio lines without losing the next request", async () => {
+    const stub = await stubAgent();
+    const { server } = gateway(stub.url);
+    const output: Buffer[] = [];
+    const sink = new Writable({
+      write(chunk: Buffer, _encoding, callback) {
+        output.push(Buffer.from(chunk));
+        callback();
+      },
+    });
+    const ping = JSON.stringify({ jsonrpc: "2.0", id: 99, method: "ping" });
+    const source = Readable.from([
+      Buffer.from(`${"x".repeat(1024 * 1024 + 10)}\n`),
+      Buffer.from(`${ping}\n`),
+    ]);
+    await server.serve(source, sink);
+    const rows = Buffer.concat(output).toString("utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ error: { code: -32700 } });
+    expect(rows[1]).toMatchObject({ result: {} });
   });
 
   it("returns JSON-RPC errors for bad protocol requests", async () => {

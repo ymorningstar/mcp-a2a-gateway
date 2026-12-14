@@ -1,7 +1,5 @@
 /** MCP stdio server that routes allowlisted tools through the policy gate. */
 
-import { createInterface } from "node:readline";
-
 import { A2AError, sendMessage } from "./a2a.js";
 import { AuditLog } from "./audit.js";
 import { exposedTools, resolveTool, type GatewayPolicy } from "./policy.js";
@@ -158,29 +156,53 @@ export class GatewayServer {
     return { jsonrpc: "2.0", id, result };
   }
 
+  private async handleLine(line: string, stdout: NodeJS.WritableStream): Promise<void> {
+    if (line.trim() === "") return;
+    let response: Record<string, unknown> | null;
+    let request: JsonRpcRequest;
+    try {
+      request = JSON.parse(line) as JsonRpcRequest;
+    } catch (error) {
+      response = rpcError(null, -32700, `parse error: ${(error as Error).message}`);
+      stdout.write(`${JSON.stringify(response)}\n`);
+      return;
+    }
+    try {
+      response = await this.handle(request);
+    } catch (error) {
+      response = rpcError(request.id ?? null, -32603, `internal error: ${(error as Error).name}`);
+    }
+    if (response) stdout.write(`${JSON.stringify(response)}\n`);
+  }
+
   async serve(stdin: NodeJS.ReadableStream, stdout: NodeJS.WritableStream): Promise<void> {
-    const lines = createInterface({ input: stdin, crlfDelay: Infinity });
-    for await (const line of lines) {
-      if (line.trim() === "") continue;
-      let response: Record<string, unknown> | null;
-      if (Buffer.byteLength(line, "utf8") > MAX_LINE_BYTES) {
-        response = rpcError(null, -32700, `request exceeds ${MAX_LINE_BYTES} bytes`);
-      } else {
-        let request: JsonRpcRequest;
-        try {
-          request = JSON.parse(line) as JsonRpcRequest;
-        } catch (error) {
-          response = rpcError(null, -32700, `parse error: ${(error as Error).message}`);
-          stdout.write(`${JSON.stringify(response)}\n`);
+    let buffer = "";
+    let dropping = false;
+    for await (const chunk of stdin) {
+      buffer += chunk.toString();
+      for (;;) {
+        const newline = buffer.indexOf("\n");
+        if (newline === -1) break;
+        const rawLine = buffer.slice(0, newline).replace(/\r$/, "");
+        buffer = buffer.slice(newline + 1);
+        if (dropping) {
+          dropping = false;
           continue;
         }
-        try {
-          response = await this.handle(request);
-        } catch (error) {
-          response = rpcError(request.id ?? null, -32603, `internal error: ${(error as Error).name}`);
+        if (Buffer.byteLength(rawLine, "utf8") > MAX_LINE_BYTES) {
+          stdout.write(`${JSON.stringify(rpcError(null, -32700, `request exceeds ${MAX_LINE_BYTES} bytes`))}\n`);
+          continue;
         }
+        await this.handleLine(rawLine, stdout);
       }
-      if (response) stdout.write(`${JSON.stringify(response)}\n`);
+      if (!dropping && Buffer.byteLength(buffer, "utf8") > MAX_LINE_BYTES) {
+        dropping = true;
+        buffer = "";
+        stdout.write(`${JSON.stringify(rpcError(null, -32700, `request exceeds ${MAX_LINE_BYTES} bytes`))}\n`);
+      } else if (dropping) {
+        buffer = "";
+      }
     }
+    if (!dropping) await this.handleLine(buffer.replace(/\r$/, ""), stdout);
   }
 }
