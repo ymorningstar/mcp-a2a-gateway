@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "agents": {
+    "dispatch": {
+      "url": "http://127.0.0.1:8787/a2a",
+      "callsPerMinute": 30,
+      "tools": {
+        "check_schedule": {
+          "skill": "check_schedule",
+          "description": "Look up technician availability for a work order.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "window": {"type": "string"},
+              "technician": {"type": "string"}
+            },
+            "required": ["window", "technician"]
+          }
+        },
+        "create_work_order": {
+          "skill": "create_work_order",
+          "description": "Create a dispatch work order for a customer site.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "site": {"type": "string"},
+              "priority": {"type": "string", "enum": ["low", "normal", "urgent"]}
+            },
+            "required": ["site", "priority"]
+          }
+        }
+      }
+    },
+    "inventory": {
+      "url": "http://127.0.0.1:8788/a2a",
+      "tokenEnv": "INVENTORY_TOKEN",
+      "callsPerMinute": 20,
+      "tools": {
+        "check_parts": {
+          "skill": "check_parts",
+          "description": "Check spare-part stock for a work order.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {"part": {"type": "string"}},
+            "required": ["part"]
+          }
+        }
+      }
+    }
+  }
+}
