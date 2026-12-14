@@ -1,0 +1,28 @@
+{
+  "name": "mcp-a2a-gateway",
+  "version": "0.1.0",
+  "description": "Zero-trust MCP gateway that proxies allowlisted tools to A2A agents with secret redaction and a hash-chained audit log.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Youssif Abdelfattah",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mcp-a2a-gateway": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
