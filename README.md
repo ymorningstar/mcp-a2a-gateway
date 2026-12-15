@@ -9,6 +9,10 @@
 ![Redaction](https://img.shields.io/badge/Secrets-redacted%20before%20egress-success)
 ![Zero-Trust](https://img.shields.io/badge/Policy-default%20deny-success)
 
+![Live Demo](docs/demo.gif)
+
+*Recorded from a real run: Allowlist, secret redaction, denied tool, and verified audit chain.*
+
 Connecting an MCP client directly to remote agents hands the model every remote capability and every credential path at once. There is no list of what it is allowed to call, no stripping of tokens it pastes into arguments, and no durable record of what it sent. This gateway is the trust boundary: a TypeScript MCP server that exposes **only** the tools named in a policy file, redacts secrets in both directions, rate-limits each agent, and writes a SHA-256 hash chain of every decision.
 
 ```text
