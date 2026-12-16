@@ -1,6 +1,6 @@
 {
   "name": "mcp-a2a-gateway",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-trust MCP gateway that proxies allowlisted tools to A2A agents with secret redaction and a hash-chained audit log.",
   "type": "module",
   "license": "MIT",

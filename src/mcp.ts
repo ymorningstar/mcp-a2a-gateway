@@ -122,7 +122,7 @@ export class GatewayServer {
       result = {
         protocolVersion: protocol,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "mcp-a2a-gateway", version: "0.2.0" },
+        serverInfo: { name: "mcp-a2a-gateway", version: "0.2.1" },
         instructions: "Only tools present in the policy file are exposed. Arguments and responses are redacted.",
       };
     } else if (method === "notifications/initialized" || method === "notifications/cancelled") {

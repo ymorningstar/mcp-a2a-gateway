@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { dirname } from "node:path";
 
 import { AuditLog, loadAudit, verifyAudit } from "./audit.js";
+import { runLlmCli } from "./llm_gateway.js";
 import { GatewayServer } from "./mcp.js";
 import { PolicyError, exposedTools, loadPolicy, parsePolicy, type GatewayPolicy } from "./policy.js";
 import { redactText } from "./redact.js";
@@ -274,12 +275,14 @@ async function main(): Promise<number> {
       return commandAudit(rest);
     case "demo":
       return commandDemo(rest);
+    case "llm":
+      return runLlmCli(rest);
     case "--version":
-      process.stdout.write("mcp-a2a-gateway 0.2.0\n");
+      process.stdout.write("mcp-a2a-gateway 0.2.1\n");
       return 0;
     default:
       process.stdout.write(
-        "usage: mcp-a2a-gateway {mcp --policy FILE [--audit FILE] | validate --policy FILE | redact TEXT | audit verify|report FILE | demo} [--json]\n",
+        "usage: mcp-a2a-gateway {mcp --policy FILE [--audit FILE] | validate --policy FILE | redact TEXT | audit verify|report FILE | demo | llm providers|models|vault|ask|usage} [--json]\n",
       );
       return 2;
   }

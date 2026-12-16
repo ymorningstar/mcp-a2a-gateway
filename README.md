@@ -79,12 +79,26 @@ The package is not on npm yet; `npm link` is what puts `mcp-a2a-gateway` on your
 Every tagged build publishes a standalone `mcp-a2a-gateway-<version>-windows-x64.exe` under [Releases](https://github.com/ymorningstar/mcp-a2a-gateway/releases/latest). It is a single CLI binary with the Node.js runtime embedded by `@yao-pkg/pkg`, not an installer. Verify it against the published `SHA256SUMS.txt` before running:
 
 ```powershell
-certutil -hashfile .\mcp-a2a-gateway-0.2.0-windows-x64.exe SHA256
-.\mcp-a2a-gateway-0.2.0-windows-x64.exe --version
-.\mcp-a2a-gateway-0.2.0-windows-x64.exe validate --policy examples\policy.json
+certutil -hashfile .\mcp-a2a-gateway-0.2.1-windows-x64.exe SHA256
+.\mcp-a2a-gateway-0.2.1-windows-x64.exe --version
+.\mcp-a2a-gateway-0.2.1-windows-x64.exe validate --policy examples\policy.json
 ```
 
 The binary is unsigned, so SmartScreen may show a warning on first run. MCP clients that spawn a command can point at the `.exe` exactly like they point at `node dist/main.js`.
+
+## Bring your own model keys (BYOK)
+
+`mcp-a2a-gateway llm` is a self-contained model gateway for agents that should reach models through the same trust boundary: **85 providers** (free, cloud, local, and a custom base URL), keys encrypted at rest with AES-256-GCM, live `models` discovery with a curated fallback, ordered `provider:model` fallback chains, a per-provider circuit breaker, jittered 429/5xx backoff, a JSONL usage ledger, and an explicit deterministic offline mode.
+
+```powershell
+mcp-a2a-gateway llm providers --kind free
+$env:OPENAI_API_KEY | mcp-a2a-gateway llm vault set openai
+mcp-a2a-gateway llm models openai              # live, falls back to curated
+mcp-a2a-gateway llm ask "Explain this diff" --chain "openai:gpt-4.1-mini,ollama:llama3.2"
+mcp-a2a-gateway llm usage --limit 5
+```
+
+Keys are never printed or written to the ledger. The vault is AES-256-GCM with a 32-byte master key from `LLM_VAULT_KEY` (64 hex chars or base64) or `~/.mcp-a2a-gateway/llm-vault.key`, created `0600` on first use. `--offline` returns a line prefixed `[offline deterministic]` and labels the mode, so nobody mistakes it for a model reply. Catalog rows that need SDK-specific request signing (for example AWS Bedrock or Vertex service accounts) fail with a clear error; the curated fallback and every OpenAI-compatible provider still work. The catalog is a starting point, not an endorsement: endpoints and free tiers move, so use `llm models` and the `custom` provider.
 
 ## Point an MCP client at it
 
