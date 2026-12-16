@@ -275,7 +275,7 @@ async function main(): Promise<number> {
     case "demo":
       return commandDemo(rest);
     case "--version":
-      process.stdout.write("mcp-a2a-gateway 0.1.0\n");
+      process.stdout.write("mcp-a2a-gateway 0.2.0\n");
       return 0;
     default:
       process.stdout.write(

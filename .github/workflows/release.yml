@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build standalone Windows executable
+        run: npm run build:windows
+
+      - name: Assemble release assets
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $asset = "mcp-a2a-gateway-$version-windows-x64.exe"
+          Copy-Item "dist-windows/mcp-a2a-gateway.exe" $asset
+          Remove-Item "dist-windows/mcp-a2a-gateway-*.exe.sha256" -ErrorAction SilentlyContinue
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
+          "$hash  $asset" | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          "./$asset" --version
+          "./$asset" validate --policy examples/policy.json
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $asset = "mcp-a2a-gateway-$version-windows-x64.exe"
+          $notes = @"
+          Standalone Windows x64 executable for mcp-a2a-gateway $version, built on windows-latest from the tagged commit.
+
+          This is a single-file CLI binary (Node.js runtime embedded by @yao-pkg/pkg). It is not an installer and it is not code-signed, so Windows SmartScreen may warn on first run.
+
+          Usage: download the exe, verify it against SHA256SUMS.txt, then run ``mcp-a2a-gateway.exe --version`` or ``mcp-a2a-gateway.exe demo``.
+          "@
+          gh release create "${{ github.ref_name }}" `
+            --title "${{ github.ref_name }}" `
+            --notes $notes `
+            $asset SHA256SUMS.txt

@@ -67,7 +67,7 @@ const POLICY = {
 };
 
 async function main() {
-  console.log(`mcp-a2a-gateway 0.1.0 | Node ${version} | ${platform} ${process.arch}`);
+  console.log(`mcp-a2a-gateway 0.2.0 | Node ${version} | ${platform} ${process.arch}`);
   console.log(`mode: ${quick ? "quick" : "full"}\n`);
 
   const redactRuns = quick ? 2_000 : 20_000;

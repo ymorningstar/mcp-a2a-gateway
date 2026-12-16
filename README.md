@@ -74,6 +74,18 @@ mcp-a2a-gateway demo
 
 The package is not on npm yet; `npm link` is what puts `mcp-a2a-gateway` on your PATH. You can also run `node dist/main.js` directly.
 
+### Windows without Node.js
+
+Every tagged build publishes a standalone `mcp-a2a-gateway-<version>-windows-x64.exe` under [Releases](https://github.com/ymorningstar/mcp-a2a-gateway/releases/latest). It is a single CLI binary with the Node.js runtime embedded by `@yao-pkg/pkg`, not an installer. Verify it against the published `SHA256SUMS.txt` before running:
+
+```powershell
+certutil -hashfile .\mcp-a2a-gateway-0.2.0-windows-x64.exe SHA256
+.\mcp-a2a-gateway-0.2.0-windows-x64.exe --version
+.\mcp-a2a-gateway-0.2.0-windows-x64.exe validate --policy examples\policy.json
+```
+
+The binary is unsigned, so SmartScreen may show a warning on first run. MCP clients that spawn a command can point at the `.exe` exactly like they point at `node dist/main.js`.
+
 ## Point an MCP client at it
 
 ```json
