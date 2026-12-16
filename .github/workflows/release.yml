@@ -42,6 +42,8 @@ jobs:
           Get-Content SHA256SUMS.txt
           & "./$asset" --version
           & "./$asset" validate --policy examples/policy.json
+          & "./$asset" llm providers | Select-Object -Last 1
+          & "./$asset" llm ask "release smoke" --offline --json | Out-Null
 
       - name: Create GitHub release
         env:
