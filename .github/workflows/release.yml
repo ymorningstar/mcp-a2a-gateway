@@ -40,8 +40,8 @@ jobs:
           $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
           "$hash  $asset" | Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
-          "./$asset" --version
-          "./$asset" validate --policy examples/policy.json
+          & "./$asset" --version
+          & "./$asset" validate --policy examples/policy.json
 
       - name: Create GitHub release
         env:
